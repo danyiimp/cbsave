@@ -1,7 +1,7 @@
 {
   "$schema": "https://json.schemastore.org/claude-code-plugin-manifest.json",
   "name": "cbsave",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Universal macOS clipboard skill — put files, text, or inline images on the pasteboard from natural language. One bash script, zero dependencies.",
   "author": {
     "name": "Daniil Malai",

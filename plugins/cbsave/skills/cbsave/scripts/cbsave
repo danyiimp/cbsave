@@ -26,7 +26,7 @@
 # License: MIT
 set -euo pipefail
 
-VERSION="1.1.0"
+VERSION="1.1.1"
 PROG="${0##*/}"
 
 err() { printf '%s: %s\n' "$PROG" "$*" >&2; }
@@ -131,25 +131,43 @@ fi
 
 # ---------- text mode ----------
 if [ "$MODE" = text ]; then
-  # Put the text on the pasteboard via NSPasteboard so unicode and any
-  # bytes survive (pbcopy does this too, but going through JXA keeps
-  # the implementation consistent with the file-mode path and avoids
-  # locale-dependent pbcopy quirks).
-  export CBSAVE_TEXT="$TEXT"
-  if ! osascript -l JavaScript <<'JXA'
+  # Hand the text to osascript as a file, not an environment variable.
+  # A large paste (kubectl output, a CSV) otherwise dies with
+  # "Argument list too long" before NSPasteboard is touched, and the
+  # old `if ! osascript` path reported that failure as exit 0.
+  text_file=$(mktemp "${TMPDIR:-/tmp}/cbsave-text.XXXXXX")
+  if ! printf '%s' "$TEXT" > "$text_file"; then
+    rm -f "$text_file"
+    err "failed to write clipboard text to a temp file"
+    exit 1
+  fi
+  export CBSAVE_TEXT_FILE="$text_file"
+  rc=0
+  osascript -l JavaScript <<'JXA' || rc=$?
 ObjC.import('AppKit');
+ObjC.import('Foundation');
 const env = $.NSProcessInfo.processInfo.environment;
-const text = ObjC.unwrap(env.objectForKey('CBSAVE_TEXT')) || '';
+const path = ObjC.unwrap(env.objectForKey('CBSAVE_TEXT_FILE')) || '';
+const text = $.NSString.stringWithContentsOfFileEncodingError(path, $.NSUTF8StringEncoding, null);
+if (!text) {
+  console.log('cbsave: could not read text file');
+  $.exit(3);
+}
 const pb = $.NSPasteboard.generalPasteboard;
 pb.clearContents;
 const types = $.NSMutableArray.alloc.init;
 types.addObject('public.utf8-plain-text');
 pb.declareTypesOwner(types, $());
-pb.setStringForType(text, 'public.utf8-plain-text');
+if (!pb.setStringForType(text, 'public.utf8-plain-text')) {
+  console.log('cbsave: setStringForType returned false');
+  $.exit(3);
+}
 undefined;
 JXA
-  then
-    err "pasteboard write failed (exit $?)"
+  rm -f "$text_file"
+  unset CBSAVE_TEXT_FILE
+  if [ "$rc" -ne 0 ]; then
+    err "pasteboard write failed (exit $rc)"
     exit 3
   fi
   # short summary
@@ -215,7 +233,8 @@ export CBSAVE_PATHS CBSAVE_UTIS
 CBSAVE_PATHS=$(printf '%s\n' "${paths[@]}")
 CBSAVE_UTIS=$(printf '%s\n' "${utis[@]}")
 
-if ! osascript -l JavaScript <<'JXA'
+rc=0
+osascript -l JavaScript <<'JXA' || rc=$?
 ObjC.import('AppKit');
 const env = $.NSProcessInfo.processInfo.environment;
 const raw  = ObjC.unwrap(env.objectForKey('CBSAVE_PATHS')) || '';
@@ -278,8 +297,7 @@ for (let i = 0; i < paths.length && i < items.count; i++) {
 }
 undefined;
 JXA
-then
-  rc=$?
+if [ "$rc" -ne 0 ]; then
   err "pasteboard write failed (exit $rc)"
   exit 3
 fi
