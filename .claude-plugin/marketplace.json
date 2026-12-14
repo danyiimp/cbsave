@@ -1,7 +1,7 @@
 {
   "$schema": "https://json.schemastore.org/claude-code-marketplace.json",
   "name": "cbsave",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "macOS clipboard skill that makes 'put this on my clipboard' work for files and images, not just text",
   "owner": {
     "name": "Daniil Malai",
@@ -12,7 +12,7 @@
       "name": "cbsave",
       "description": "Universal macOS clipboard skill — files, text, and inline images. Tiny: one bash script, zero dependencies. Auto-triggers on natural-language clipboard intent.",
       "source": "./plugins/cbsave",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "author": {
         "name": "Daniil Malai"
       },

@@ -31,6 +31,12 @@ jobs:
       - name: text mode — -t flag
         run: ./plugins/cbsave/skills/cbsave/scripts/cbsave -t "tracking-id 1234"
 
+      - name: text mode — large stdin
+        run: |
+          python3 -c 'import sys; sys.stdout.buffer.write(b"a"*2_000_000)' | ./plugins/cbsave/skills/cbsave/scripts/cbsave
+          n=$(osascript -l JavaScript -e 'ObjC.import("AppKit"); const s=$.NSPasteboard.generalPasteboard.stringForType("public.utf8-plain-text"); s ? String(s.length) : "0"')
+          [ "$n" = "2000000" ] || { echo "want 2000000 got $n"; exit 1; }
+
       - name: file mode — single non-image
         run: |
           echo "csv,data" > /tmp/regression.csv
